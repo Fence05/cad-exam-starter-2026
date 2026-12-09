@@ -28,6 +28,7 @@ export class TicketingStack extends cdk.Stack {
     const ordersTable = new dynamodb.Table(this, "OrdersTable", {
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       partitionKey: { name: "orderId", type: dynamodb.AttributeType.NUMBER },
+      stream: dynamodb.StreamViewType.NEW_IMAGE,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       tableName: "Orders",
     });
@@ -114,9 +115,26 @@ export class TicketingStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(15),
       memorySize: 128,
       environment: {
+        TABLE_NAME: eventsTable.tableName,
         REGION: "eu-west-1",
       },
     });
+
+
+
+
+
+
+    lambdaD.addEventSource(
+      new events.DynamoEventSource(ordersTable, {
+        startingPosition: lambda.StartingPosition.LATEST,
+      })
+    );
+
+
+
+
+
 
     // Subscriptions
 
@@ -131,9 +149,6 @@ export class TicketingStack extends cdk.Stack {
     );
 
 
-
-
-    
     ticketingTopic.addSubscription(
       new subs.SqsSubscription(ordersQueue, {
         rawMessageDelivery: true,
@@ -146,7 +161,7 @@ export class TicketingStack extends cdk.Stack {
     );
 
 
-
+    
 
 
 
@@ -156,6 +171,8 @@ export class TicketingStack extends cdk.Stack {
 
     eventsTable.grantReadWriteData(lambdaA);
     ordersTable.grantWriteData(lambdaC);
+    ordersTable.grantStreamRead(lambdaD);
+    eventsTable.grantWriteData(lambdaD);
 
     // Output
 
